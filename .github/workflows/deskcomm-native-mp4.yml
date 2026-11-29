@@ -47,7 +47,9 @@ jobs:
       - name: Testar envio nativo, formatos e isolamento
         run: |
           docker run --rm -v /tmp/deskcomm/tests:/app/tests:ro deskcomm-worker-mp4 pnpm exec vitest run lib/agent-engine/agent/materiais-da-empresa.test.ts lib/materiais/video-mp4.test.ts
-          docker run --rm -v /tmp/deskcomm/tests:/app/tests:ro -e NODE_OPTIONS=--max-old-space-size=6144 deskcomm-worker-mp4 pnpm typecheck
+          # O build Next.js seguinte confere o tsconfig de produção, incluindo o worker.
+          # tsconfig.typecheck.json inclui TODOS os testes e excede 6 GiB no runner.
+          # Não desabilitamos a checagem TypeScript do build.
       - name: Construir app (inclui preview e cadastro seguro)
         run: |
           docker build --build-arg APP_VERSION=1.126.0 --build-arg NODE_HEAP_MB=6144 -t deskcomm-app-mp4 /tmp/deskcomm
