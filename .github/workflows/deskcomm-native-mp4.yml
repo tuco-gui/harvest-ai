@@ -1,0 +1,69 @@
+name: Validar e construir MP4 nativo Deskcomm 1.126.0
+
+# Apenas runner padrão gratuito de repositório público. Sem deploy, sem
+# artefatos/cache pagos, sem segredos da infraestrutura e sem tag latest.
+on:
+  push:
+    branches: ['fix/deskcomm-native-mp4-1.126.0']
+    paths:
+      - 'patches/deskcomm-1.126.0/**'
+      - '.github/workflows/deskcomm-native-mp4.yml'
+
+  pull_request:
+    branches: [main]
+    paths:
+      - 'patches/deskcomm-1.126.0/**'
+      - '.github/workflows/deskcomm-native-mp4.yml'
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deskcomm-native-mp4-1.126.0
+  cancel-in-progress: true
+
+jobs:
+  validar:
+    if: github.event_name == 'push' || (github.head_ref == 'fix/deskcomm-native-mp4-1.126.0' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Obter base fixa e aplicar correção
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init /tmp/deskcomm
+          git -C /tmp/deskcomm remote add origin https://github.com/melgarafael/DeskcommCRM.git
+          git -C /tmp/deskcomm fetch --depth 1 origin 41afb7bcc369bb62c1d0d19a6b1b77ab0e912314
+          git -C /tmp/deskcomm checkout --detach FETCH_HEAD
+          python3 patches/deskcomm-1.126.0/native_mp4.py /tmp/deskcomm
+          python3 patches/deskcomm-1.126.0/native_mp4.py /tmp/deskcomm --apply
+          git -C /tmp/deskcomm diff --check
+      - name: Construir worker (ambiente isolado)
+        run: |
+          docker build -f /tmp/deskcomm/Dockerfile.worker --build-arg APP_VERSION=1.126.0 -t deskcomm-worker-mp4 /tmp/deskcomm
+      - name: Testar envio nativo, formatos e isolamento
+        run: |
+          docker run --rm -v /tmp/deskcomm/tests:/app/tests:ro deskcomm-worker-mp4 pnpm exec vitest run lib/agent-engine/agent/materiais-da-empresa.test.ts lib/materiais/video-mp4.test.ts
+          # O build Next.js seguinte confere o tsconfig de produção, incluindo o worker.
+          # tsconfig.typecheck.json inclui TODOS os testes e excede 6 GiB no runner.
+          # Não desabilitamos a checagem TypeScript do build.
+      - name: Construir app (inclui preview e cadastro seguro)
+        run: |
+          docker build --build-arg APP_VERSION=1.126.0 --build-arg NODE_HEAP_MB=6144 -t deskcomm-app-mp4 /tmp/deskcomm
+      - name: Publicar somente imagens aprovadas com tags isoladas
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for kind in app worker; do
+            tag="ghcr.io/tuco-gui/harvest-ai:deskcomm-1.126.0-mp4-${kind}-${GITHUB_SHA:0:12}"
+            docker tag "deskcomm-${kind}-mp4" "$tag"
+            docker push "$tag"
+            docker inspect --format '{{index .RepoDigests 0}}' "$tag"
+          done
+          docker logout ghcr.io

@@ -1,0 +1,73 @@
+name: Worker MP4 - camada mínima sobre release original
+
+on:
+  push:
+    branches: ['fix/deskcomm-native-mp4-1.126.0']
+    paths: ['.github/workflows/deskcomm-mp4-worker-overlay.yml']
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/deskcomm-mp4-worker-overlay.yml']
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deskcomm-mp4-worker-overlay
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.event_name == 'push' || (github.head_ref == 'fix/deskcomm-native-mp4-1.126.0' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      BASE: ghcr.io/melgarafael/deskcomm-worker@sha256:de1e66f97edff9f50aefb3c0fccf66b8beb7eb32ed255c6847c1a1d00ebcbe2d
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify pinned upstream files and build the minimal layer
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init /tmp/deskcomm
+          git -C /tmp/deskcomm remote add origin https://github.com/melgarafael/DeskcommCRM.git
+          git -C /tmp/deskcomm fetch --depth 1 origin 41afb7bcc369bb62c1d0d19a6b1b77ab0e912314
+          git -C /tmp/deskcomm checkout --detach FETCH_HEAD
+          docker pull "$BASE"
+          paths=(lib/materiais/materiais.ts lib/agent-engine/agent/materiais-da-empresa.ts lib/agent-engine/agent/inbound-turn.ts lib/mcp/tools/messages.ts)
+          for file in "${paths[@]}"; do
+            expected="$(sha256sum "/tmp/deskcomm/$file" | cut -d' ' -f1)"
+            actual="$(docker run --rm --entrypoint sha256sum "$BASE" "/app/$file" | cut -d' ' -f1)"
+            test "$expected" = "$actual"
+          done
+          python3 patches/deskcomm-1.126.0/native_mp4.py /tmp/deskcomm --apply
+          mkdir /tmp/overlay
+          for file in "${paths[@]}" lib/materiais/video-mp4.ts; do
+            mkdir -p "/tmp/overlay/$(dirname "$file")"
+            cp "/tmp/deskcomm/$file" "/tmp/overlay/$file"
+          done
+          printf 'FROM %s\nCOPY lib /app/lib\n' "$BASE" > /tmp/overlay/Dockerfile
+          docker build -t deskcomm-worker-mp4-overlay /tmp/overlay
+          for file in "${paths[@]}" lib/materiais/video-mp4.ts; do
+            test "$(sha256sum "/tmp/deskcomm/$file" | cut -d' ' -f1)" = "$(docker run --rm --entrypoint sha256sum deskcomm-worker-mp4-overlay "/app/$file" | cut -d' ' -f1)"
+          done
+      - name: Re-run the same 46 tests on the overlay worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm -v /tmp/deskcomm/tests:/app/tests:ro \
+            -v /tmp/deskcomm/lib/agent-engine/agent/materiais-da-empresa.test.ts:/app/lib/agent-engine/agent/materiais-da-empresa.test.ts:ro \
+            -v /tmp/deskcomm/lib/materiais/video-mp4.test.ts:/app/lib/materiais/video-mp4.test.ts:ro \
+            deskcomm-worker-mp4-overlay pnpm exec vitest run lib/agent-engine/agent/materiais-da-empresa.test.ts lib/materiais/video-mp4.test.ts
+      - name: Publish the validated overlay without deployment
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          tag="ghcr.io/tuco-gui/harvest-ai:deskcomm-1.126.0-mp4-worker-overlay-${GITHUB_SHA:0:12}"
+          docker tag deskcomm-worker-mp4-overlay "$tag"
+          docker push "$tag"
+          docker inspect --format '{{index .RepoDigests 0}}' "$tag"
+          docker logout ghcr.io
