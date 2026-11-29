@@ -67,6 +67,26 @@ CHANGES = [
     "tests/invariants/crm-materiais-rls.test.ts",
     "    for (const imagem of [\"image/jpeg\", \"image/png\"]) expect(tipos.has(imagem)).toBe(true);",
     "    for (const imagem of [\"image/jpeg\", \"image/png\"]) expect(tipos.has(imagem)).toBe(true);\n    expect(tipos.has(\"video/mp4\")).toBe(true);"
+  ],
+  [
+    "lib/agent-engine/agent/materiais-da-empresa.ts",
+    "import type { CopiarMaterial } from '@/lib/materiais/copiar-no-storage';",
+    "import type { CopiarMaterial } from '@/lib/materiais/copiar-no-storage';\nimport { MAX_VIDEO_MATERIAL_BYTES } from '@/lib/materiais/video-mp4';"
+  ],
+  [
+    "lib/agent-engine/agent/materiais-da-empresa.ts",
+    "  if (tamanho > TAMANHO_MAXIMO_DO_MATERIAL) {",
+    "  const limite = tipo.type === 'video' ? MAX_VIDEO_MATERIAL_BYTES : TAMANHO_MAXIMO_DO_MATERIAL;\n  if (tamanho > limite) {"
+  ],
+  [
+    "lib/agent-engine/agent/materiais-da-empresa.ts",
+    "acima do limite de ` +\n        `${tamanhoLegivel(TAMANHO_MAXIMO_DO_MATERIAL)}",
+    "acima do limite de ` +\n        `${tamanhoLegivel(limite)}"
+  ],
+  [
+    "lib/agent-engine/agent/materiais-da-empresa.test.ts",
+    "  it(\"arquivo acima do teto de mídia → recusa\", async () => {",
+    "  it(\"prepara MP4 vinculado à organização e mantém type video\", async () => {\n    const { resultado, copiar } = preparar({ ...MATERIAL_PRONTO, storage_path: `${ORG}/99999999-2222-4333-8444-555555555555.mp4`, mime: \"video/mp4\" });\n    expect(await resultado).toMatchObject({ ok: true, anexo: { type: \"video\", mime: \"video/mp4\" } });\n    expect(copiar).toHaveBeenCalledTimes(1);\n  });\n\n  it(\"recusa vídeo acima de 16 MiB antes de copiar\", async () => {\n    const { resultado, copiar } = preparar({ ...MATERIAL_PRONTO, storage_path: `${ORG}/99999999-2222-4333-8444-555555555555.mp4`, mime: \"video/mp4\", tamanho: 16 * 1024 * 1024 + 1 });\n    expect(await resultado).toMatchObject({ ok: false, code: \"material_grande_demais\" });\n    expect(copiar).not.toHaveBeenCalled();\n  });\n\n  it(\"arquivo acima do teto de mídia → recusa\", async () => {"
   ]
 ]
 MIGRATION = "-- Harvest: extensão opt-in do acervo nativo para MP4; preserva privacidade e demais MIME.\nupdate storage.buckets\nset allowed_mime_types = array_append(allowed_mime_types, 'video/mp4')\nwhere id = 'crm-materiais' and allowed_mime_types is not null\nand not ('video/mp4' = any(allowed_mime_types));\n"
