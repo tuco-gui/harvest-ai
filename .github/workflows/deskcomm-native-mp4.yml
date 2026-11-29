@@ -46,8 +46,8 @@ jobs:
           docker build -f /tmp/deskcomm/Dockerfile.worker --build-arg APP_VERSION=1.126.0 -t deskcomm-worker-mp4 /tmp/deskcomm
       - name: Testar envio nativo, formatos e isolamento
         run: |
-          docker run --rm deskcomm-worker-mp4 pnpm exec vitest run lib/agent-engine/agent/materiais-da-empresa.test.ts lib/materiais/video-mp4.test.ts
-          docker run --rm -e NODE_OPTIONS=--max-old-space-size=4096 deskcomm-worker-mp4 pnpm typecheck
+          docker run --rm -v /tmp/deskcomm/tests:/app/tests:ro deskcomm-worker-mp4 pnpm exec vitest run lib/agent-engine/agent/materiais-da-empresa.test.ts lib/materiais/video-mp4.test.ts
+          docker run --rm -v /tmp/deskcomm/tests:/app/tests:ro -e NODE_OPTIONS=--max-old-space-size=4096 deskcomm-worker-mp4 pnpm typecheck
       - name: Construir app (inclui preview e cadastro seguro)
         run: |
           docker build --build-arg APP_VERSION=1.126.0 --build-arg NODE_HEAP_MB=6144 -t deskcomm-app-mp4 /tmp/deskcomm
