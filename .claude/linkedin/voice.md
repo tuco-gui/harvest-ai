@@ -190,8 +190,17 @@ Precedência: Brand Board v2 > Manifesto > material histórico.
 - **CTA visual:** botão verde, texto centralizado na horizontal e na vertical,
   sem seta nem chevron.
 - **Pessoal:** mais rosto, bastidor e conteúdo; menos arte. Carrossel limpo.
-  Sem foto de banco de imagem, sem "cara de IA", sem escassez visual. A linha
-  pessoal desaconselha degradê pesado: usar fundo chapado.
+  Sem foto de banco de imagem, sem "cara de IA", sem escassez visual.
+- **Estilo dos carrosséis (decisão do Guilherme, 2026-12-01):** seguir o design
+  das 3 referências: fundo preto com brilho vermelho nos cantos, arcos finos,
+  grade de pontos discreta, ponto luminoso em um arco, "n / total" com linha
+  no topo direito, selo em pílula com linha, título em Inter Black com
+  espaçamento apertado e a palavra-chave em vermelho. Isso prevalece sobre a
+  restrição a degradê da linha editorial de 19/10. Manter o tamanho 1080 x 1350.
+- **Logo nas peças:** as referências usam o logo horizontal com "Propósito &
+  Performance" em versão vazada. Esse arquivo ainda não está verificado aqui;
+  enquanto isso, usar a variante vazada aprovada (SHA acima). Se o Guilherme
+  fornecer o horizontal vazado aprovado, trocar.
 
 ### Padrão visual das 3 referências (preservar a qualidade, não a identidade
 idêntica em toda peça)
